@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Physics Explainer — Cyclone PINN</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- MathJax -->
+  <script>
+    MathJax = {
+      tex: { inlineMath: [['$','$']] },
+      options: { skipHtmlTags: ['script','noscript','style','textarea'] },
+    };
+  </script>
+  <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+
+  <link rel="stylesheet" href="css/main.css">
+  <style>
+    body { background: var(--navy); }
+
+    /* Scatter plot styles (Step 2) */
+    .scatter-canvas { display: block; margin: 0 auto; }
+
+    /* Heatmap styles (Step 4 reveal) */
+    .field-canvas { display: block; margin: 0 auto; border-radius: 8px; }
+
+    /* Wind-band animation on step 1 SVG */
+    .band-1 { animation: spin-ccw 18s linear infinite; transform-origin: 50% 50%; }
+    .band-2 { animation: spin-ccw 24s linear infinite; transform-origin: 50% 50%; }
+    .band-3 { animation: spin-ccw 32s linear infinite; transform-origin: 50% 50%; }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width: 680px) { .two-col { grid-template-columns: 1fr; } }
+
+    .force-label {
+      font-size: 11px;
+      fill: rgba(255,255,255,0.55);
+    }
+    .force-arrow { marker-end: url(#arrowhead); }
+  </style>
+</head>
+<body class="physics-body">
+
+  <!-- Nav -->
+  <nav class="landing-nav">
+    <span class="nav-logo">&#9680; Cyclone PINN</span>
+    <div class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="dashboard.html">Dashboard</a>
+    </div>
+  </nav>
+
+  <div class="physics-content">
+
+    <div class="physics-header">
+      <h1>How the Physics Works</h1>
+      <p>Four steps from governing equations to a trained network that finds the cyclone eye.</p>
+    </div>
+
+    <!-- ── Step 1: The Physics ──────────────────────────────────────────────── -->
+    <div class="step-card">
+      <span class="step-number">Step 1 — The Physics</span>
+      <h2>Two governing equations constrain every solution</h2>
+
+      <div class="two-col">
+        <div>
+          <p>A tropical cyclone near the surface is governed by a force balance. Three forces compete: the <strong style="color:#93C5FD">pressure gradient</strong> (inward), <strong style="color:#86EFAC">Coriolis</strong> (sideways), and <strong style="color:#FCA5A5">centrifugal</strong> (outward).</p>
+
+          <div class="equation-block">
+            <p style="font-size:12px;color:rgba(255,255,255,.4);margin-bottom:6px">Gradient wind balance</p>
+            $$\frac{V^2}{r} + fV = \frac{1}{\rho}\frac{\partial P}{\partial r}$$
+          </div>
+
+          <div class="equation-block" style="margin-top:12px">
+            <p style="font-size:12px;color:rgba(255,255,255,.4);margin-bottom:6px">Mass continuity (incompressible)</p>
+            $$\frac{\partial u}{\partial x} + \frac{\partial v}{\partial y} = 0$$
+          </div>
+
+          <p style="margin-top:14px">These are encoded directly into the PINN loss function. The network is penalised for every solution that violates them — not just for mismatching observations.</p>
+        </div>
+
+        <!-- Animated cyclone SVG with labelled forces -->
+        <div style="display:flex;justify-content:center">
+          <svg width="240" height="240" viewBox="0 0 240 240">
+            <defs>
+              <marker id="arrowhead" markerWidth="6" markerHeight="4" refX="3" refY="2" orient="auto">
+                <polygon points="0 0, 6 2, 0 4" fill="rgba(255,255,255,0.6)"/>
+              </marker>
+              <marker id="arrow-blue" markerWidth="6" markerHeight="4" refX="3" refY="2" orient="auto">
+                <polygon points="0 0, 6 2, 0 4" fill="#93C5FD"/>
+              </marker>
+              <marker id="arrow-green" markerWidth="6" markerHeight="4" refX="3" refY="2" orient="auto">
+                <polygon points="0 0, 6 2, 0 4" fill="#86EFAC"/>
+              </marker>
+              <marker id="arrow-red" markerWidth="6" markerHeight="4" refX="3" refY="2" orient="auto">
+                <polygon points="0 0, 6 2, 0 4" fill="#FCA5A5"/>
+              </marker>
+            </defs>
+
+            <!-- Rotating bands -->
+            <g class="band-3">
+              <ellipse cx="120" cy="120" rx="108" ry="96" fill="none" stroke="rgba(29,158,117,0.15)" stroke-width="2" stroke-dasharray="12 6"/>
+            </g>
+            <g class="band-2">
+              <ellipse cx="120" cy="120" rx="76"  ry="68" fill="none" stroke="rgba(29,158,117,0.25)" stroke-width="2" stroke-dasharray="9 5"/>
+            </g>
+            <g class="band-1">
+              <ellipse cx="120" cy="120" rx="46"  ry="41" fill="none" stroke="rgba(29,158,117,0.45)" stroke-width="2.5" stroke-dasharray="6 4"/>
+            </g>
+
+            <!-- Eye -->
+            <circle cx="120" cy="120" r="11" fill="rgba(29,158,117,0.8)"/>
+            <circle cx="120" cy="120" r="18" fill="none" stroke="rgba(29,158,117,0.5)" stroke-width="2"/>
+
+            <!-- Force arrows at a sample point (top-right) -->
+            <!-- Pressure gradient: inward -->
+            <line x1="178" y1="72" x2="148" y2="98" stroke="#93C5FD" stroke-width="2" marker-end="url(#arrow-blue)"/>
+            <text x="182" y="68" class="force-label" fill="#93C5FD">∇P</text>
+
+            <!-- Coriolis: perpendicular -->
+            <line x1="178" y1="72" x2="195" y2="55" stroke="#86EFAC" stroke-width="2" marker-end="url(#arrow-green)"/>
+            <text x="196" y="50" class="force-label" fill="#86EFAC">Cor</text>
+
+            <!-- Centrifugal: outward -->
+            <line x1="178" y1="72" x2="205" y2="85" stroke="#FCA5A5" stroke-width="2" marker-end="url(#arrow-red)"/>
+            <text x="207" y="90" class="force-label" fill="#FCA5A5">Cent</text>
+
+            <!-- Eye label -->
+            <text x="120" y="145" text-anchor="middle" font-size="10" fill="rgba(255,255,255,0.4)">eye (x₀, y₀)</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Step 2: The Problem ──────────────────────────────────────────────── -->
+    <div class="step-card">
+      <span class="step-number">Step 2 — The Problem</span>
+      <h2>Only 15–25 sparse observations. Where is the centre?</h2>
+
+      <p>Satellite scatterometers (ISRO SCATSAT-1) provide wind vectors at discrete, irregularly spaced points — not a complete picture. The task is to infer the eye position from this sparse, noisy data without being told where to look.</p>
+
+      <div style="text-align:center;margin:20px 0">
+        <canvas class="scatter-canvas" id="sparse-plot" width="420" height="260"></canvas>
+        <p style="font-size:11px;color:rgba(255,255,255,.35);margin-top:8px">Simulated SCATSAT-1 observations over the Bay of Bengal</p>
+      </div>
+
+      <p>The eye location $(x_0, y_0)$ is the <em>unknown</em>. The PINN treats it as a trainable parameter and estimates it from the physics alone — no prior knowledge of where it is.</p>
+    </div>
+
+    <!-- ── Step 3: The PINN ─────────────────────────────────────────────────── -->
+    <div class="step-card">
+      <span class="step-number">Step 3 — The PINN</span>
+      <h2>Network architecture and composite loss</h2>
+
+      <!-- Architecture diagram -->
+      <div class="arch-diagram">
+        <div class="arch-block">
+          <div class="arch-box input">Input<br>(x, y)</div>
+          <div class="arch-label">2 scalars</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-block">
+          <div class="arch-box fourier">Fourier<br>Embed<br>σ=5</div>
+          <div class="arch-label">256-dim</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-block">
+          <div class="arch-box hidden">FC 256<br>tanh</div>
+          <div class="arch-label">Layer 1</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-block">
+          <div class="arch-box hidden">FC 256<br>tanh</div>
+          <div class="arch-label">Layer 2</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-block">
+          <div class="arch-box hidden">FC 256<br>tanh</div>
+          <div class="arch-label">Layer 3</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-block">
+          <div class="arch-box hidden">FC 256<br>tanh</div>
+          <div class="arch-label">Layer 4</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-block">
+          <div class="arch-box output">u, v, p<br>linear</div>
+          <div class="arch-label">3 outputs</div>
+        </div>
+      </div>
+
+      <p style="margin-top:20px">Plus two learnable scalars <strong style="color:#FDE68A">x₀, y₀</strong> (the eye position) optimised jointly with the network weights via Adam then L-BFGS.</p>
+
+      <div class="equation-block" style="margin:20px 0">
+        <p style="font-size:12px;color:rgba(255,255,255,.4);margin-bottom:8px">Composite loss function</p>
+        $$\mathcal{L} = \underbrace{w_1 \mathcal{L}_{\text{pde}}}_{\text{physics}} + \underbrace{w_2 \mathcal{L}_{\text{data}}}_{\text{observations}} + \underbrace{w_3 \mathcal{L}_{\text{boundary}}}_{\text{far-field}}$$
+      </div>
+
+      <div class="loss-terms">
+        <div class="loss-term term-pde">
+          $\mathcal{L}_{\text{pde}}$ — gradient wind + continuity residuals at 2000 collocation points
+        </div>
+        <div class="loss-term term-data">
+          $\mathcal{L}_{\text{data}}$ — MSE between predicted and observed winds at satellite points
+        </div>
+        <div class="loss-term term-bound">
+          $\mathcal{L}_{\text{boundary}}$ — wind speed → 0 at domain edges
+        </div>
+      </div>
+
+      <p style="margin-top:16px">Weights $w_1, w_2, w_3$ are updated every 1 000 iterations using NTK gradient-norm balancing (Wang et al. 2022) so no single term dominates training.</p>
+    </div>
+
+    <!-- ── Step 4: The Result ────────────────────────────────────────────────── -->
+    <div class="step-card">
+      <span class="step-number">Step 4 — The Result</span>
+      <h2>From sparse observations to a full reconstructed field</h2>
+
+      <p>After 15 000 Adam iterations and 500 L-BFGS fine-tuning steps, the network has learned the complete wind and pressure field — and the eye location has converged.</p>
+
+      <div class="reveal-container" style="margin:24px 0">
+
+        <!-- Before: sparse obs -->
+        <div class="reveal-panel visible" id="panel-before">
+          <canvas class="field-canvas" id="field-before" width="500" height="280"></canvas>
+          <p style="text-align:center;font-size:11px;color:rgba(255,255,255,.35);margin-top:8px">Input: 20 sparse satellite wind observations</p>
+        </div>
+
+        <!-- After: reconstructed field -->
+        <div class="reveal-panel hidden" id="panel-after">
+          <canvas class="field-canvas" id="field-after" width="500" height="280"></canvas>
+          <p style="text-align:center;font-size:11px;color:rgba(255,255,255,.35);margin-top:8px">Output: full wind field + detected eye (error &lt;50 km vs IBTrACS)</p>
+        </div>
+
+      </div>
+
+      <button class="reveal-btn" id="reveal-btn" onclick="triggerReveal()">
+        &#9654; &nbsp; Reveal Reconstructed Wind Field
+      </button>
+
+      <p style="margin-top:20px;font-size:13px;color:rgba(255,255,255,.5)">
+        The eye coordinates $(x_0, y_0)$ converge autonomously — the network is never told where the centre is. The physics constraints force the solution toward a physically consistent vortex with a unique eye.
+      </p>
+    </div>
+
+  </div><!-- /physics-content -->
+
+  <script src="js/data.js"></script>
+  <script>
+    // ── Sparse scatter plot (Step 2) ─────────────────────────────────────────
+    (function drawSparse() {
+      const canvas = document.getElementById('sparse-plot');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+
+      // Ocean background
+      ctx.fillStyle = '#0a1628';
+      ctx.fillRect(0, 0, W, H);
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 6; i++) {
+        const x = (i / 6) * W;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+      }
+      for (let i = 0; i <= 4; i++) {
+        const y = (i / 4) * H;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+
+      // Axes labels
+      ctx.fillStyle = 'rgba(255,255,255,0.25)';
+      ctx.font = '10px Inter, sans-serif';
+      ctx.fillText('80°E', 10, H - 8);
+      ctx.fillText('90°E', W / 2 - 10, H - 8);
+      ctx.fillText('100°E', W - 40, H - 8);
+      ctx.fillText('25°N', 4, 14);
+      ctx.fillText('15°N', 4, H / 2 + 4);
+      ctx.fillText('5°N', 4, H - 20);
+
+      // Generate obs for AMPHAN
+      const obs = generateObservations('AMPHAN', 18);
+      const meta = CYCLONE_META['AMPHAN'];
+      const halfLat = 500 / 2 / 111.0;
+      const halfLon = 500 / 2 / (111.0 * Math.cos(meta.true_lat * Math.PI / 180));
+
+      function toCanvas(lat, lon) {
+        const nx = (lon - (meta.true_lon - halfLon)) / (2 * halfLon);
+        const ny = 1 - (lat - (meta.true_lat - halfLat)) / (2 * halfLat);
+        return [nx * W, ny * H];
+      }
+
+      obs.forEach(o => {
+        const [cx, cy] = toCanvas(o.lat, o.lon);
+        const angle = Math.atan2(o.u, o.v);
+        const len = Math.min(12 + o.speed * 0.4, 28);
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+
+        // Arrow shaft
+        ctx.strokeStyle = '#1D9E75';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(0, len * 0.3); ctx.lineTo(0, -len * 0.7); ctx.stroke();
+
+        // Arrowhead
+        ctx.fillStyle = '#1D9E75';
+        ctx.beginPath();
+        ctx.moveTo(0, -len * 0.7);
+        ctx.lineTo(-4, -len * 0.3);
+        ctx.lineTo(4, -len * 0.3);
+        ctx.closePath(); ctx.fill();
+
+        ctx.restore();
+
+        // Dot at base
+        ctx.beginPath();
+        ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(29,158,117,0.6)';
+        ctx.fill();
+      });
+
+      // Question mark at approximate centre
+      const [ex, ey] = toCanvas(meta.true_lat, meta.true_lon);
+      ctx.beginPath();
+      ctx.arc(ex, ey, 18, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(239,159,39,0.5)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#EF9F27';
+      ctx.font = 'bold 18px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('?', ex, ey);
+      ctx.textAlign = 'left';
+
+      // Caption
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.font = '10px Inter, sans-serif';
+      ctx.fillText('Eye location unknown →', ex + 22, ey - 4);
+    })();
+
+    // ── Field canvases (Step 4) ───────────────────────────────────────────────
+    function drawSparseField(canvasId) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+
+      ctx.fillStyle = '#0a1628';
+      ctx.fillRect(0, 0, W, H);
+
+      const meta = CYCLONE_META['AMPHAN'];
+      const obs = generateObservations('AMPHAN', 20);
+      const halfLat = 500 / 2 / 111.0;
+      const halfLon = 500 / 2 / (111.0 * Math.cos(meta.true_lat * Math.PI / 180));
+
+      function toCanvas(lat, lon) {
+        return [
+          ((lon - (meta.true_lon - halfLon)) / (2 * halfLon)) * W,
+          (1 - (lat - (meta.true_lat - halfLat)) / (2 * halfLat)) * H,
+        ];
+      }
+
+      // Grid
+      ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 8; i++) { const x = i/8*W; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+      for (let i = 0; i <= 5; i++) { const y = i/5*H; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+
+      obs.forEach(o => {
+        const [cx, cy] = toCanvas(o.lat, o.lon);
+        const angle = Math.atan2(o.u, o.v);
+        const len = 20;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+        ctx.strokeStyle = '#1D9E75';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, 7); ctx.lineTo(0, -len + 5); ctx.stroke();
+        ctx.fillStyle = '#1D9E75';
+        ctx.beginPath(); ctx.moveTo(0,-len+5); ctx.lineTo(-5,-len+12); ctx.lineTo(5,-len+12); ctx.closePath(); ctx.fill();
+        ctx.restore();
+        ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI*2);
+        ctx.fillStyle = 'rgba(29,158,117,0.7)'; ctx.fill();
+      });
+    }
+
+    function drawReconstructedField(canvasId) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+
+      ctx.fillStyle = '#0a1628';
+      ctx.fillRect(0, 0, W, H);
+
+      const meta = CYCLONE_META['AMPHAN'];
+      const halfLat = 500 / 2 / 111.0;
+      const halfLon = 500 / 2 / (111.0 * Math.cos(meta.true_lat * Math.PI / 180));
+      const N = 32;
+
+      // Draw heatmap (wind speed)
+      for (let i = 0; i < N; i++) {
+        for (let j = 0; j < N; j++) {
+          const lat = meta.true_lat - halfLat + (i / (N - 1)) * 2 * halfLat;
+          const lon = meta.true_lon - halfLon + (j / (N - 1)) * 2 * halfLon;
+          const w = rankineWind(lat, lon, meta.true_lat, meta.true_lon, meta.max_wind_ms);
+          const t = Math.min(w.speed / meta.max_wind_ms, 1);
+          const cx = (j / (N - 1)) * W;
+          const cy = (1 - i / (N - 1)) * H;
+          const cellW = W / N + 1;
+          const cellH = H / N + 1;
+
+          // Colour: navy → teal → amber → red
+          let r, g, b;
+          if (t < 0.33) { const s = t/0.33; r=12+s*17; g=27+s*131; b=51+s*66; }
+          else if (t < 0.66) { const s=(t-0.33)/0.33; r=29+s*210; g=158-s*29; b=117-s*78; }
+          else { const s=(t-0.66)/0.34; r=239; g=159-s*121; b=39-s*39; }
+
+          ctx.fillStyle = `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},0.72)`;
+          ctx.fillRect(cx - cellW/2, cy - cellH/2, cellW, cellH);
+        }
+      }
+
+      // Wind arrows (sparser grid)
+      const GRID = 10;
+      for (let i = 1; i < GRID; i++) {
+        for (let j = 1; j < GRID; j++) {
+          const lat = meta.true_lat - halfLat + (i / GRID) * 2 * halfLat;
+          const lon = meta.true_lon - halfLon + (j / GRID) * 2 * halfLon;
+          const w = rankineWind(lat, lon, meta.true_lat, meta.true_lon, meta.max_wind_ms);
+          const cx = (j / GRID) * W;
+          const cy = (1 - i / GRID) * H;
+          const angle = Math.atan2(w.u, w.v);
+          const len = 14;
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(angle);
+          ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(0, 5); ctx.lineTo(0, -len + 4); ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.55)';
+          ctx.beginPath(); ctx.moveTo(0,-len+4); ctx.lineTo(-3,-len+9); ctx.lineTo(3,-len+9); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // PINN eye (predicted)
+      const exP = ((meta.pred_lon - (meta.true_lon - halfLon)) / (2 * halfLon)) * W;
+      const eyP = (1 - (meta.pred_lat - (meta.true_lat - halfLat)) / (2 * halfLat)) * H;
+      ctx.beginPath(); ctx.arc(exP, eyP, 12, 0, Math.PI*2);
+      ctx.strokeStyle = '#DC2626'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = 'rgba(220,38,38,0.5)'; ctx.fill();
+
+      // Pulse ring
+      ctx.beginPath(); ctx.arc(exP, eyP, 20, 0, Math.PI*2);
+      ctx.strokeStyle = 'rgba(220,38,38,0.3)'; ctx.lineWidth = 2; ctx.stroke();
+
+      // Label
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 11px Inter, sans-serif';
+      ctx.fillText('PINN Eye', exP + 16, eyP - 4);
+      ctx.font = '10px Inter, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.fillText(`${meta.eye_error_km.toFixed(1)} km error`, exP + 16, eyP + 10);
+
+      // IBTrACS truth
+      const exT = ((meta.true_lon - (meta.true_lon - halfLon)) / (2 * halfLon)) * W;
+      const eyT = (1 - (meta.true_lat - (meta.true_lat - halfLat)) / (2 * halfLat)) * H;
+      ctx.save();
+      ctx.translate(exT, eyT);
+      ctx.rotate(Math.PI/4);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(-7,-7,14,14);
+      ctx.restore();
+      ctx.fillStyle = '#22c55e';
+      ctx.font = '10px Inter, sans-serif';
+      ctx.fillText('IBTrACS', exT + 12, eyT + 4);
+
+      // Error line
+      ctx.beginPath();
+      ctx.moveTo(exP, eyP); ctx.lineTo(exT, eyT);
+      ctx.strokeStyle = '#EF9F27'; ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Draw initial states
+    drawSparseField('field-before');
+    drawReconstructedField('field-after');
+
+    // ── Reveal animation ─────────────────────────────────────────────────────
+    let revealed = false;
+    function triggerReveal() {
+      if (revealed) {
+        document.getElementById('panel-before').className = 'reveal-panel visible';
+        document.getElementById('panel-after').className  = 'reveal-panel hidden';
+        document.getElementById('reveal-btn').textContent = '▶  Reveal Reconstructed Wind Field';
+        revealed = false;
+      } else {
+        document.getElementById('panel-before').className = 'reveal-panel hidden';
+        document.getElementById('panel-after').className  = 'reveal-panel visible';
+        document.getElementById('reveal-btn').textContent = '↩  Show Sparse Input';
+        revealed = true;
+      }
+    }
+  </script>
+</body>
+</html>

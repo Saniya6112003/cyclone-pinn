@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cyclone Eye Detection — Bay of Bengal PINN</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <style>
+    /* Page-specific overrides */
+    body { background: var(--navy); }
+    .metric-grid { margin-top: 0; }
+  </style>
+</head>
+<body class="landing-body">
+
+  <!-- Nav -->
+  <nav class="landing-nav">
+    <span class="nav-logo">&#9680; Cyclone PINN</span>
+    <div class="nav-links">
+      <a href="dashboard.html">Dashboard</a>
+      <a href="physics.html">Physics</a>
+      <a href="https://github.com" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <section class="hero">
+
+    <!-- Animated SVG cyclone spiral -->
+    <div class="cyclone-bg">
+      <svg viewBox="0 0 500 500" xmlns="http://www.w3.org/2000/svg">
+        <g class="spiral-group">
+          <!-- Eye -->
+          <circle cx="250" cy="250" r="12" fill="rgba(29,158,117,0.9)"/>
+          <circle cx="250" cy="250" r="22" fill="none" stroke="rgba(29,158,117,0.7)" stroke-width="2"/>
+          <!-- Rain bands — concentric rings with slight offset for spiral feel -->
+          <ellipse cx="250" cy="250" rx="55"  ry="48"  fill="none" stroke="rgba(29,158,117,0.55)" stroke-width="2.5" stroke-dasharray="6 4"/>
+          <ellipse cx="254" cy="246" rx="90"  ry="80"  fill="none" stroke="rgba(29,158,117,0.42)" stroke-width="2.5" stroke-dasharray="8 5"/>
+          <ellipse cx="258" cy="242" rx="130" ry="116" fill="none" stroke="rgba(29,158,117,0.30)" stroke-width="2"   stroke-dasharray="10 6"/>
+          <ellipse cx="262" cy="238" rx="172" ry="154" fill="none" stroke="rgba(29,158,117,0.20)" stroke-width="2"   stroke-dasharray="12 7"/>
+          <ellipse cx="266" cy="234" rx="215" ry="193" fill="none" stroke="rgba(29,158,117,0.13)" stroke-width="1.5" stroke-dasharray="14 8"/>
+          <!-- Spiral arms -->
+          <path d="M250,250 Q310,180 390,200 Q460,220 440,300" fill="none" stroke="rgba(29,158,117,0.22)" stroke-width="3" stroke-linecap="round"/>
+          <path d="M250,250 Q170,200 150,120 Q130,55 210,60"   fill="none" stroke="rgba(29,158,117,0.22)" stroke-width="3" stroke-linecap="round"/>
+          <path d="M250,250 Q200,330 250,400 Q300,460 380,430" fill="none" stroke="rgba(29,158,117,0.18)" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M250,250 Q320,300 380,260 Q440,215 420,140" fill="none" stroke="rgba(29,158,117,0.15)" stroke-width="2" stroke-linecap="round"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Content -->
+    <div class="hero-content">
+      <p class="hero-eyebrow">ISRO SCATSAT-1 &nbsp;·&nbsp; ERA5 Reanalysis &nbsp;·&nbsp; IBTrACS Validation</p>
+
+      <h1 class="hero-title">
+        Cyclone Eye Detection<br>
+        <span>Bay of Bengal</span>
+      </h1>
+
+      <p class="hero-subtitle">
+        Physics-Informed Neural Network that simultaneously reconstructs the full
+        wind &amp; pressure field and localises the cyclone eye as a learnable parameter,
+        constrained by gradient wind balance physics.
+      </p>
+
+      <div class="hero-actions">
+        <a href="dashboard.html" class="btn btn-primary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          Explore Dashboard
+        </a>
+        <a href="physics.html" class="btn btn-outline">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z"/><path d="M12 8v4l3 3"/></svg>
+          View Physics
+        </a>
+      </div>
+
+      <!-- Metric cards -->
+      <div class="metric-grid">
+        <div class="metric-card">
+          <div class="metric-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1D9E75" stroke-width="2"><path d="M12 22C6.5 22 2 17.5 2 12S6.5 2 12 2s10 4.5 10 10-4.5 10-10 10z"/><path d="M12 8v4l3 3"/></svg>
+          </div>
+          <div class="metric-number" id="m-cyclones">5</div>
+          <div class="metric-label">Cyclones Analysed<br>Bay of Bengal 2013–2020</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1D9E75" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          </div>
+          <div class="metric-number" id="m-error">—</div>
+          <div class="metric-label">Avg Eye Error (km)<br>vs IBTrACS ground truth</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1D9E75" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </div>
+          <div class="metric-number" id="m-pde">—</div>
+          <div class="metric-label">Avg Physics Violations<br>Continuity &amp; momentum</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1D9E75" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          </div>
+          <div class="metric-number" style="font-size:18px">ISRO+ERA5</div>
+          <div class="metric-label">Data Sources<br>SCATSAT-1 · Copernicus · NCEI</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="js/data.js"></script>
+  <script>
+    document.getElementById('m-error').textContent = avgEyeError() + ' km';
+    document.getElementById('m-pde').textContent   = avgPdeViolation() + '%';
+  </script>
+</body>
+</html>

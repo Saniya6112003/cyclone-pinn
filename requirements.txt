@@ -1,0 +1,11 @@
+torch>=2.0
+numpy>=1.24
+pandas>=1.5
+xarray
+netCDF4
+matplotlib
+cartopy
+cdsapi
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+python-multipart

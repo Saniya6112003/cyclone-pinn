@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cyclone Dashboard — PINN Analysis</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Chart.js + annotation plugin -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/map.css">
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- ── Sidebar ─────────────────────────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="3" fill="#1D9E75"/>
+          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" stroke="#1D9E75" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+          <path d="M12 5C8.13 5 5 8.13 5 12s3.13 7 7 7 7-3.13 7-7-3.13-7-7-7z" stroke="rgba(29,158,117,0.5)" stroke-width="1" fill="none" stroke-dasharray="4 3"/>
+        </svg>
+        <div>
+          <div class="sidebar-title">Cyclone PINN</div>
+          <div class="sidebar-sub">Bay of Bengal · ISRO</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-section-label">Cyclones</div>
+
+    <div id="cyclone-list">
+      <!-- Populated by JS -->
+    </div>
+
+    <div class="layer-controls">
+      <h4>Map Layers</h4>
+      <label><input type="checkbox" id="layer-wind" checked> Wind Vectors</label>
+      <label><input type="checkbox" id="layer-pinn-eye" checked> PINN Eye</label>
+      <label><input type="checkbox" id="layer-truth" checked> IBTrACS Truth</label>
+      <label><input type="checkbox" id="layer-errorline" checked> Error Line</label>
+    </div>
+
+    <div class="data-sources">
+      <h4>Data Sources</h4>
+      <a class="source-pill" href="https://www.ncei.noaa.gov/products/international-best-track-archive" target="_blank" rel="noopener">IBTrACS</a>
+      <a class="source-pill" href="https://cds.climate.copernicus.eu" target="_blank" rel="noopener">ERA5</a>
+      <a class="source-pill" href="https://mosdac.gov.in" target="_blank" rel="noopener">SCATSAT-1</a>
+      <a class="source-pill" href="physics.html">Physics</a>
+    </div>
+  </aside>
+
+  <!-- ── Main content ──────────────────────────────────────────────────────────── -->
+  <main class="main-content">
+
+    <!-- Map -->
+    <div class="map-section">
+      <div id="map"></div>
+    </div>
+
+    <!-- Result cards -->
+    <div class="results-section" id="result-cards">
+      <!-- Populated by JS -->
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-section">
+      <div class="chart-card">
+        <h3>Training Loss Curves</h3>
+        <p class="chart-sub">Adam (0–15 000 iter) then L-BFGS fine-tune &nbsp;·&nbsp; log scale</p>
+        <div style="height:220px">
+          <canvas id="loss-chart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3>Eye Position Error by Cyclone</h3>
+        <p class="chart-sub">Great-circle distance to IBTrACS truth &nbsp;·&nbsp; target: 50 km</p>
+        <div style="height:220px">
+          <canvas id="error-chart"></canvas>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ── Scripts ──────────────────────────────────────────────────────────────── -->
+<script src="js/data.js"></script>
+<script src="js/api.js"></script>
+<script src="js/map.js"></script>
+<script src="js/charts.js"></script>
+<script>
+  let activeCyclone = 'AMPHAN';
+
+  // ── Build sidebar cyclone list ────────────────────────────────────────────
+  function buildSidebarCards() {
+    const container = document.getElementById('cyclone-list');
+    container.innerHTML = '';
+    CYCLONE_ORDER.forEach(key => {
+      const m = CYCLONE_META[key];
+      const div = document.createElement('div');
+      div.className = 'cyclone-card' + (key === activeCyclone ? ' active' : '');
+      div.dataset.cyclone = key;
+      div.innerHTML = `
+        <div class="cyclone-card-top">
+          <span class="cyclone-card-name">${m.name}</span>
+          <span class="badge ${badgeClass(m.intensity_badge)}">${m.intensity_badge}</span>
+        </div>
+        <div class="cyclone-card-meta">
+          <span>${m.year}</span>
+          <span>·</span>
+          <span>${m.peak_wind_kmh} km/h</span>
+        </div>`;
+      div.addEventListener('click', () => selectCyclone(key));
+      container.appendChild(div);
+    });
+  }
+
+  // ── Build result cards ────────────────────────────────────────────────────
+  function buildResultCards() {
+    const container = document.getElementById('result-cards');
+    container.innerHTML = '';
+    CYCLONE_ORDER.forEach(key => {
+      const m = CYCLONE_META[key];
+      const col = errorColor(m.eye_error_km);
+      const div = document.createElement('div');
+      div.className = 'result-card' + (key === activeCyclone ? ' active' : '');
+      div.dataset.cyclone = key;
+      div.innerHTML = `
+        <div class="result-card-name">${m.name} <span style="font-weight:400;color:var(--grey-text)">${m.year}</span></div>
+        <div class="result-row"><span>PINN eye</span><span class="val">${m.pred_lat.toFixed(2)}°N, ${m.pred_lon.toFixed(2)}°E</span></div>
+        <div class="result-row"><span>Truth</span><span class="val">${m.true_lat.toFixed(2)}°N, ${m.true_lon.toFixed(2)}°E</span></div>
+        <div class="result-row"><span>PDE violations</span><span class="val">${m.pct_pde_violation}%</span></div>
+        <div class="error-value">
+          <span class="error-dot" style="background:${col}"></span>
+          ${m.eye_error_km.toFixed(1)} km
+        </div>
+        <button class="train-btn" onclick="triggerTraining('${key}', this)" title="Run live PINN training (requires backend)">
+          Run Training
+        </button>`;
+      div.addEventListener('click', e => {
+        if (e.target.classList.contains('train-btn')) return;
+        selectCyclone(key);
+      });
+      container.appendChild(div);
+    });
+  }
+
+  // ── Select cyclone ────────────────────────────────────────────────────────
+  function selectCyclone(key) {
+    activeCyclone = key;
+
+    document.querySelectorAll('.cyclone-card').forEach(el =>
+      el.classList.toggle('active', el.dataset.cyclone === key));
+    document.querySelectorAll('.result-card').forEach(el =>
+      el.classList.toggle('active', el.dataset.cyclone === key));
+
+    updateMap(key);
+    updateLossChart(key);
+    updateErrorChart(key);
+  }
+
+  // ── Layer toggles ─────────────────────────────────────────────────────────
+  ['wind', 'pinn-eye', 'truth', 'errorline'].forEach(id => {
+    document.getElementById('layer-' + id).addEventListener('change', function () {
+      setLayerVisible(id, this.checked);
+    });
+  });
+
+  // ── Training trigger ──────────────────────────────────────────────────────
+  function triggerTraining(cyclone, btn) {
+    btn.disabled = true;
+    btn.classList.add('running');
+
+    // Switch to live chart for this cyclone
+    if (activeCyclone !== cyclone) selectCyclone(cyclone);
+    resetLiveChart(cyclone);
+
+    let stepCount = 0;
+    const TARGET = 8000;
+
+    function updateBtn(label) {
+      btn.innerHTML = `<span class="spinner"></span>${label}`;
+    }
+    updateBtn('Starting…');
+
+    startTraining(
+      cyclone,
+      msg => {
+        stepCount = msg.step || stepCount;
+        const pct = Math.min(Math.round((stepCount / TARGET) * 100), 99);
+        const phase = msg.phase === 'lbfgs' ? 'L-BFGS' : `Adam ${pct}%`;
+        updateBtn(`${phase} — step ${stepCount}`);
+
+        if (msg.l_pde !== undefined) {
+          appendLivePoint(stepCount, msg.l_pde, msg.l_data, msg.l_bnd);
+        }
+      },
+      result => {
+        btn.classList.remove('running');
+        if (result && result.eye_error_km != null) {
+          btn.textContent = `✓ Done — ${result.eye_error_km.toFixed(1)} km`;
+          CYCLONE_META[cyclone].pred_lat     = result.pred_eye_lat;
+          CYCLONE_META[cyclone].pred_lon     = result.pred_eye_lon;
+          CYCLONE_META[cyclone].eye_error_km = result.eye_error_km;
+        } else {
+          btn.textContent = '✓ Done';
+        }
+        buildResultCards();
+        if (activeCyclone === cyclone) {
+          updateMap(cyclone);
+          updateErrorChart(cyclone);
+        }
+      }
+    );
+  }
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+  async function init() {
+    await fetchResults(); // merge backend data if available
+    buildSidebarCards();
+    buildResultCards();
+    await initMap(activeCyclone);
+    initLossChart(activeCyclone);
+    initErrorChart(activeCyclone, key => selectCyclone(key));
+  }
+
+  init();
+</script>
+</body>
+</html>
