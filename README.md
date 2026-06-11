@@ -8,10 +8,11 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22c55e?style=flat-square)](LICENSE)
 [![Colab](https://img.shields.io/badge/Train%20on-Colab-F9AB00?style=flat-square&logo=googlecolab&logoColor=white)](notebooks/colab_gpu_training.ipynb)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-46E3B7?style=flat-square&logo=render&logoColor=white)](https://cyclone-pinn.onrender.com)
 
 **Mean eye position error: 41.3 km across 5 Bay of Bengal cyclones (2013–2020)**
 
-[Live Dashboard](#quick-start) · [Physics Explainer](#physics) · [Architecture](#architecture) · [Results](#results)
+[Live Demo](https://cyclone-pinn.onrender.com) · [Dashboard](https://cyclone-pinn.onrender.com/ui/dashboard.html) · [Physics Explainer](https://cyclone-pinn.onrender.com/ui/physics.html) · [Architecture](#architecture) · [Results](#results)
 
 </div>
 
@@ -213,7 +214,13 @@ cd cyclone-pinn
 pip install -r requirements.txt
 ```
 
-### 2 — Run the dashboard (pre-trained, no ERA5 needed)
+### 2 — View the live demo
+
+The project is deployed and live — no setup needed:
+
+**https://cyclone-pinn.onrender.com**
+
+### 3 — Or run locally (pre-trained, no ERA5 needed)
 
 The repo ships trained model checkpoints and pre-computed results — the full UI works immediately.
 
