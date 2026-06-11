@@ -294,6 +294,16 @@ The frontend falls back to static data if the backend is not running — all thr
 
 ---
 
+## Connect & Collaborate
+
+I'm Saniya, the developer behind this project. I'm passionate about deploying useful machine learning tools and welcome your engagement.
+
+**Developer:** Saniya Randive  
+**Contribute:** Found a bug or have an idea for a feature? Please open an [Issue](https://github.com/Saniya6112003/cyclone-pinn/issues) or submit a [Pull Request](https://github.com/Saniya6112003/cyclone-pinn/pulls) in this repository.  
+**Let's connect:** [![LinkedIn](https://img.shields.io/badge/LinkedIn-Saniya%20Randive-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/saniya-randive374628/)
+
+---
+
 <div align="center">
 
 *Framing cyclone eye detection as a physics-constrained inverse problem —  
